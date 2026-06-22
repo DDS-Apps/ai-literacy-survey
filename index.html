@@ -1,0 +1,276 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>AI Literacy & Employee Productivity Survey</title>
+<div id="root"></div>
+<style>
+  :root{
+    --ink:#1c2b2e;
+    --paper:#f6f3ec;
+    --accent:#8a5a3b;
+    --accent2:#2f6d63;
+    --line:#d8d2c2;
+    --font-display:'Georgia','Times New Roman',serif;
+    --font-body:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;
+  }
+  *{box-sizing:border-box;}
+  body,#root{font-family:var(--font-body); color:var(--ink); background:var(--paper); margin:0;}
+  .wrap{max-width:640px;margin:0 auto;padding:28px 18px 60px;}
+  .eyebrow{font-size:12px;letter-spacing:.12em;text-transform:uppercase;color:var(--accent2);font-weight:600;margin-bottom:8px;}
+  h1{font-family:var(--font-display);font-size:28px;line-height:1.25;margin:0 0 10px;color:var(--ink);}
+  .sub{font-size:14px;color:#5a6663;line-height:1.55;margin-bottom:24px;}
+  .card{background:#fffdf9;border:1px solid var(--line);border-radius:10px;padding:22px 20px;margin-bottom:18px;}
+  .sectiontitle{font-family:var(--font-display);font-size:17px;color:var(--accent);margin:0 0 4px;}
+  .sectiondesc{font-size:13px;color:#7a7368;margin-bottom:16px;}
+  .q{margin-bottom:18px;}
+  .qtext{font-size:14.5px;line-height:1.5;margin-bottom:8px;font-weight:500;}
+  .options{display:flex;gap:8px;flex-wrap:wrap;}
+  .opt{border:1px solid var(--line);border-radius:7px;padding:8px 12px;font-size:13px;cursor:pointer;background:#fff;transition:all .15s;user-select:none;}
+  .opt:hover{border-color:var(--accent2);}
+  .opt.selected{background:var(--accent2);color:#fff;border-color:var(--accent2);}
+  .likert{display:flex;gap:6px;justify-content:space-between;}
+  .likert .opt{flex:1;text-align:center;padding:8px 4px;font-size:12px;}
+  .likertlabels{display:flex;justify-content:space-between;font-size:10.5px;color:#9a948a;margin-top:4px;}
+  .btnrow{display:flex;justify-content:space-between;align-items:center;margin-top:28px;}
+  button{font-family:var(--font-body);border:none;border-radius:8px;padding:13px 22px;font-size:14px;font-weight:600;cursor:pointer;}
+  .primary{background:var(--accent2);color:#fff;}
+  .primary:disabled{background:#b9c3c0;cursor:not-allowed;}
+  .ghost{background:transparent;color:#8a8378;font-size:12px;}
+  .progress{height:4px;background:var(--line);border-radius:4px;overflow:hidden;margin-bottom:26px;}
+  .progress > div{height:100%;background:var(--accent2);transition:width .3s;}
+  .done{text-align:center;padding:50px 20px;}
+  .done h2{font-family:var(--font-display);font-size:24px;margin-bottom:8px;}
+  .small{font-size:12px;color:#9a948a;margin-top:30px;text-align:center;}
+  .err{color:#a23b3b;font-size:12px;margin-top:6px;}
+</style>
+</head>
+<body>
+<script type="text/babel">
+const {useState} = React;
+
+// ─────────────────────────────────────────────────────────────────────────────
+// FORMSPREE SETUP
+// 1. Create a free account at https://formspree.io
+// 2. Create a new form. Formspree gives you an endpoint that looks like:
+//        https://formspree.io/f/abcdwxyz
+// 3. Paste YOUR endpoint below (replace YOUR_FORM_ID).
+// Responses will then appear in your Formspree dashboard (and via email),
+// where you can export them to CSV.
+// ─────────────────────────────────────────────────────────────────────────────
+const FORMSPREE_ENDPOINT = "https://formspree.io/f/xbdvjlqk";
+
+const LIKERT = ["Strongly Disagree","Disagree","Neutral","Agree","Strongly Agree"];
+
+const SECTIONS = [
+  {
+    key:"demo",
+    title:"Section A: Demographic Information",
+    desc:"A few quick details — anonymous, for academic classification only.",
+    questions:[
+      {id:"gender", text:"Q1. Gender", type:"choice", options:["Male","Female"]},
+      {id:"age", text:"Q2. Age group", type:"choice", options:["Under 25","25–34","35–44","45–54","Above 54"]},
+      {id:"edu", text:"Q3. Educational level", type:"choice", options:["Bachelor's degree","Postgraduate diploma","Master's degree","Doctorate","Other"]},
+      {id:"exp", text:"Q4. Years of work experience", type:"choice", options:["Less than 3 years","3–5 years","6–10 years","11–15 years","More than 15 years"]},
+      {id:"field", text:"Q5. Professional field", type:"choice", options:["Project Management","IT / Software","ERP / Business Systems","Engineering / Architecture","Finance / Accounting","Human Resources","Marketing / Sales","Operations / Administration","Other"]},
+    ]
+  },
+  {
+    key:"lit",
+    title:"Section B: AI Literacy",
+    desc:"Use the scale: 1 = Strongly Disagree … 5 = Strongly Agree.",
+    questions:[
+      {id:"q6", text:"Q6. I understand the basic meaning of artificial intelligence and how it works."},
+      {id:"q7", text:"Q7. I can identify work tasks where AI tools can be useful."},
+      {id:"q8", text:"Q8. I know how to use AI tools to support my daily work tasks."},
+      {id:"q9", text:"Q9. I can evaluate whether AI-generated outputs are accurate and useful."},
+      {id:"q10", text:"Q10. I understand that AI outputs may include errors, bias, or incomplete information."},
+    ]
+  },
+  {
+    key:"tam",
+    title:"Section C: Technology Acceptance",
+    desc:"Use the scale: 1 = Strongly Disagree … 5 = Strongly Agree.",
+    questions:[
+      {id:"q11", text:"Q11. I believe that AI tools are useful for improving my work performance."},
+      {id:"q12", text:"Q12. I believe that AI tools can make my work easier."},
+      {id:"q13", text:"Q13. I find AI tools easy to learn and use."},
+      {id:"q14", text:"Q14. I feel comfortable using AI tools in my work."},
+      {id:"q15", text:"Q15. I intend to use AI tools more frequently in my future work tasks."},
+    ]
+  },
+  {
+    key:"train",
+    title:"Section D: Training Support",
+    desc:"Use the scale: 1 = Strongly Disagree … 5 = Strongly Agree.",
+    questions:[
+      {id:"q16", text:"Q16. My organization provides enough training on how to use AI tools effectively."},
+      {id:"q17", text:"Q17. My organization provides clear guidance on the proper use of AI tools at work."},
+      {id:"q18", text:"Q18. My manager or supervisor encourages employees to use AI tools when appropriate."},
+      {id:"q19", text:"Q19. I receive support when I face difficulties using AI or digital tools."},
+      {id:"q20", text:"Q20. My organization encourages continuous learning about new technologies."},
+    ]
+  },
+  {
+    key:"prod",
+    title:"Section E: Employee Productivity",
+    desc:"Use the scale: 1 = Strongly Disagree … 5 = Strongly Agree.",
+    questions:[
+      {id:"q21", text:"Q21. AI tools help me complete my work tasks faster."},
+      {id:"q22", text:"Q22. AI tools help me improve the quality of my work outputs."},
+      {id:"q23", text:"Q23. AI tools help me reduce time spent on repetitive tasks."},
+      {id:"q24", text:"Q24. AI tools help me make better work-related decisions."},
+      {id:"q25", text:"Q25. AI tools allow me to focus on higher-value tasks."},
+    ]
+  },
+];
+
+function Survey(){
+  const [step,setStep] = useState(0);
+  const [answers,setAnswers] = useState({});
+  const [error,setError] = useState("");
+  const [submitting,setSubmitting] = useState(false);
+  const [done,setDone] = useState(false);
+
+  const section = SECTIONS[step];
+  const total = SECTIONS.length;
+
+  const setAns = (id,val) => {
+    setAnswers(prev => ({...prev,[id]:val}));
+    setError("");
+  };
+
+  const validate = () => {
+    for(const q of section.questions){
+      if(!answers[q.id]) return false;
+    }
+    return true;
+  };
+
+  const next = () => {
+    if(!validate()){ setError("Please answer all questions before continuing."); return; }
+    if(step < total-1){ setStep(step+1); }
+    else { submit(); }
+  };
+
+  const back = () => { if(step>0){ setStep(step-1); setError(""); } };
+
+  const submit = async () => {
+    setSubmitting(true);
+    setError("");
+    try{
+      // Build a readable payload: each question's full text becomes the field
+      // label, with the chosen answer (1–5 for Likert items) as the value.
+      const payload = { submitted_at: new Date().toISOString() };
+      SECTIONS.forEach(sec => {
+        sec.questions.forEach(q => {
+          payload[q.text] = answers[q.id];
+        });
+      });
+
+      const res = await fetch(FORMSPREE_ENDPOINT, {
+        method: "POST",
+        headers: { "Content-Type":"application/json", "Accept":"application/json" },
+        body: JSON.stringify(payload)
+      });
+
+      if(res.ok){
+        setDone(true);
+      }else{
+        let msg = "Something went wrong submitting. Please try again.";
+        try{
+          const data = await res.json();
+          if(data && data.errors && data.errors.length){
+            msg = data.errors.map(e => e.message).join(" ");
+          }
+        }catch(e){}
+        setError(msg);
+      }
+    }catch(e){
+      setError("Network error. Please check your connection and try again.");
+    }
+    setSubmitting(false);
+  };
+
+  if(done){
+    return (
+      <div className="wrap">
+        <div className="done">
+          <div className="eyebrow">Response recorded</div>
+          <h2>Thank you 🙏</h2>
+          <p className="sub">Your answers have been saved anonymously. This helps a real academic research study on AI adoption among Egyptian knowledge workers — much appreciated.</p>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="wrap">
+      <div className="eyebrow">Academic Research Questionnaire</div>
+      <h1>AI Literacy and Employee Productivity among Egyptian Knowledge Workers</h1>
+      <p className="sub">The Mediating Role of Technology Acceptance and the Moderating Role of Training Support. A short anonymous survey (~5 minutes). Section {step+1} of {total}.</p>
+      <div className="progress"><div style={{width: ((step+1)/total*100)+"%"}}></div></div>
+
+      <div className="card">
+        <div className="sectiontitle">{section.title}</div>
+        <div className="sectiondesc">{section.desc}</div>
+
+        {section.questions.map(q => (
+          <div className="q" key={q.id}>
+            <div className="qtext">{q.text}</div>
+            {q.type === "choice" ? (
+              <div className="options">
+                {q.options.map(opt => (
+                  <div key={opt}
+                    className={"opt" + (answers[q.id]===opt ? " selected":"")}
+                    onClick={() => setAns(q.id,opt)}>
+                    {opt}
+                  </div>
+                ))}
+              </div>
+            ) : (
+              <div>
+                <div className="likert">
+                  {[1,2,3,4,5].map(v => (
+                    <div key={v}
+                      className={"opt" + (answers[q.id]===v ? " selected":"")}
+                      onClick={() => setAns(q.id,v)}>
+                      {v}
+                    </div>
+                  ))}
+                </div>
+                <div className="likertlabels">
+                  <span>Strongly Disagree</span><span>Strongly Agree</span>
+                </div>
+              </div>
+            )}
+          </div>
+        ))}
+
+        {error && <div className="err">{error}</div>}
+
+        <div className="btnrow">
+          <button className="ghost" onClick={back} disabled={step===0} style={{visibility: step===0 ? "hidden":"visible"}}>Back</button>
+          <button className="primary" onClick={next} disabled={submitting}>
+            {submitting ? "Submitting…" : (step === total-1 ? "Submit" : "Next")}
+          </button>
+        </div>
+      </div>
+
+      <div className="small">Responses are anonymous and used only for academic analysis.</div>
+    </div>
+  );
+}
+
+function App(){
+  return <Survey />;
+}
+
+ReactDOM.render(<App/>, document.getElementById("root"));
+</script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/react/18.2.0/umd/react.production.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/react-dom/18.2.0/umd/react-dom.production.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/babel-standalone/7.23.5/babel.min.js"></script>
+</body>
+</html>
